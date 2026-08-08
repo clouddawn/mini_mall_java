@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 
 const routes = [
@@ -64,6 +65,7 @@ router.beforeEach(async (to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.requiresAdmin && auth.user?.role !== 'ADMIN') {
+    ElMessage.warning('您没有管理后台权限')
     return { path: '/' }
   }
   return true
