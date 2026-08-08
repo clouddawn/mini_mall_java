@@ -11,7 +11,7 @@ spring:
       continue-on-error: false
 
 app:
-  upload:
-    dir: target/test-uploads
+  minio:
+    migrate-legacy: false
   seed:
     enabled: false

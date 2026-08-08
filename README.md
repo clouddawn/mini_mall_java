@@ -27,14 +27,20 @@ mini_mall_java/
    powershell -ExecutionPolicy Bypass -File scripts/init-db.ps1 -RootPassword "你的root密码"
    ```
 
-2. 启动后端（默认 8080 端口，首次构建需联网下载依赖）：
+2. 启动 MinIO（商品图片对象存储，控制台 http://localhost:9001）：
+
+   ```powershell
+   docker compose up -d
+   ```
+
+3. 启动后端（默认 8080 端口，首次构建需联网下载依赖）：
 
    ```powershell
    $env:JAVA_HOME = "D:\software\IntelliJ IDEA 2026.2.0.1\jbr"
    & backend\mvnw.cmd -f backend/pom.xml spring-boot:run
    ```
 
-3. 启动前端（默认 5173 端口，开发服务器会把 `/api` 代理到 8080）：
+4. 启动前端（默认 5173 端口，开发服务器会把 `/api`、`/uploads` 代理到 8080）：
 
    ```powershell
    cd frontend
@@ -62,9 +68,10 @@ mini_mall_java/
 
 ## 图片上传说明
 
-- 商品管理支持上传本地图片（jpg/jpeg/png/webp/gif，最大 5 MB），文件保存到 `backend/uploads/`，通过 `/uploads/**` 访问。
-- 开发环境 Vite 已把 `/uploads` 代理到后端 8080；生产部署时需将 `/uploads` 反向代理到 Spring Boot 服务。
-- `backend/uploads/` 已在 `.gitignore` 中忽略，不会提交到仓库。
+- 商品管理支持上传本地图片（jpg/jpeg/png/webp/gif，最大 5 MB），文件存储到 MinIO 桶 `mini-mall`，通过后端 `/uploads/**` 代理读取。
+- MinIO 通过根目录 `docker-compose.yml` 启动；开发默认凭据与桶名见 `.env.example`（复制为 `.env` 使用，`.env` 不入库）。
+- 生产环境通过 `MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET` 环境变量切换。
+- 首次升级时会自动把旧的 `backend/uploads/` 本地文件迁移进 MinIO（同名覆盖，幂等），本地文件保留作为备份。
 
 ## 常用命令
 

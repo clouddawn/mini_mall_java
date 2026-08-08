@@ -2,48 +2,59 @@ package com.minimall;
 
 import com.minimall.common.BizException;
 import com.minimall.service.UploadService;
+import io.minio.BucketExistsArgs;
+import io.minio.MakeBucketArgs;
+import io.minio.MinioClient;
+import io.minio.PutObjectArgs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class UploadServiceTest {
 
-    @TempDir
-    Path tempDir;
-
+    private MinioClient minioClient;
     private UploadService uploadService;
 
     @BeforeEach
     void setUp() {
-        uploadService = new UploadService(tempDir.toString());
+        minioClient = mock(MinioClient.class);
+        uploadService = new UploadService(minioClient, "mini-mall");
     }
 
     @Test
-    void 合法图片保存成功并返回uploads路径() throws Exception {
+    void 合法图片上传到MinIO并返回uploads路径() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "商品图.JPG", "image/jpeg", new byte[]{1, 2, 3});
+        when(minioClient.putObject(any(PutObjectArgs.class))).thenReturn(null);
+
         String url = uploadService.save(file);
 
         assertThat(url).startsWith("/uploads/").endsWith(".jpg");
-        String filename = url.substring("/uploads/".length());
-        assertThat(Files.exists(tempDir.resolve(filename))).isTrue();
-        assertThat(Files.size(tempDir.resolve(filename))).isEqualTo(3);
+        ArgumentCaptor<PutObjectArgs> captor = ArgumentCaptor.forClass(PutObjectArgs.class);
+        verify(minioClient).putObject(captor.capture());
+        PutObjectArgs args = captor.getValue();
+        assertThat(args.bucket()).isEqualTo("mini-mall");
+        assertThat(args.object()).isEqualTo(url.substring("/uploads/".length()));
+        assertThat(args.contentType()).isEqualTo("image/jpeg");
     }
 
     @Test
-    void 非白名单扩展名被拒绝() {
+    void 非白名单扩展名被拒绝且不调用MinIO() {
         for (String name : new String[]{"a.svg", "a.html", "a.txt", "a.exe", "noext"}) {
             MockMultipartFile file = new MockMultipartFile("file", name, "application/octet-stream", new byte[]{1});
             assertThatThrownBy(() -> uploadService.save(file))
                     .isInstanceOf(BizException.class)
                     .hasMessageContaining("仅支持");
         }
+        verifyNoInteractions(minioClient);
     }
 
     @Test
@@ -52,6 +63,7 @@ class UploadServiceTest {
         assertThatThrownBy(() -> uploadService.save(file))
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("请选择");
+        verifyNoInteractions(minioClient);
     }
 
     @Test
@@ -61,14 +73,15 @@ class UploadServiceTest {
         assertThatThrownBy(() -> uploadService.save(file))
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("5MB");
+        verifyNoInteractions(minioClient);
     }
 
     @Test
-    void 路径穿越文件名不会影响落盘位置() {
-        MockMultipartFile file = new MockMultipartFile("file", "../../evil.png", "image/png", new byte[]{1});
-        String url = uploadService.save(file);
-        String filename = url.substring("/uploads/".length());
-        assertThat(filename).doesNotContain("/").doesNotContain("\\");
-        assertThat(Files.exists(tempDir.resolve(filename))).isTrue();
+    void 启动时自动创建缺失的桶() throws Exception {
+        when(minioClient.bucketExists(any(BucketExistsArgs.class))).thenReturn(false);
+
+        uploadService.init();
+
+        verify(minioClient).makeBucket(any(MakeBucketArgs.class));
     }
 }

@@ -1,27 +1,27 @@
 package com.minimall;
 
+import com.minimall.common.BizException;
 import com.minimall.common.CurrentUser;
 import com.minimall.entity.User;
 import com.minimall.mapper.UserMapper;
 import com.minimall.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.minimall.service.UploadService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,29 +41,20 @@ class UploadImageIntegrationTest {
     @Autowired
     private UserMapper userMapper;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Value("${app.upload.dir}")
-    private String uploadDir;
+    @MockBean
+    private UploadService uploadService;
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
 
     @Test
-    void 管理员上传成功返回url且文件落盘() throws Exception {
+    void 管理员上传成功返回图片URL() throws Exception {
         User admin = createUser("upload-admin", "ADMIN");
-        Cookie cookie = adminCookie(admin);
+        when(uploadService.save(any(MultipartFile.class))).thenReturn("/uploads/mock.jpg");
+
         MockMultipartFile file = new MockMultipartFile("file", "photo.jpg", "image/jpeg", new byte[]{1, 2, 3});
-
-        String body = mockMvc.perform(multipart("/api/admin/images").file(file).cookie(cookie))
+        mockMvc.perform(multipart("/api/admin/images").file(file).cookie(adminCookie(admin)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.startsWith("/uploads/")))
-                .andReturn().getResponse().getContentAsString();
-
-        JsonNode json = objectMapper.readTree(body);
-        String url = json.path("data").path("url").asText();
-        String filename = url.substring("/uploads/".length());
-        assertThat(Files.exists(Path.of(uploadDir).resolve(filename))).isTrue();
+                .andExpect(jsonPath("$.data.url").value("/uploads/mock.jpg"));
     }
 
     @Test
@@ -76,23 +67,25 @@ class UploadImageIntegrationTest {
     @Test
     void 普通用户上传返回403() throws Exception {
         User user = createUser("upload-user", "USER");
-        Cookie cookie = new Cookie("token", jwtService.createToken(new CurrentUser(user.getId(), user.getRole())));
         MockMultipartFile file = new MockMultipartFile("file", "photo.jpg", "image/jpeg", new byte[]{1});
-        mockMvc.perform(multipart("/api/admin/images").file(file).cookie(cookie))
+        mockMvc.perform(multipart("/api/admin/images").file(file).cookie(adminCookie(user)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void 非法类型上传返回400() throws Exception {
+    void 服务校验失败返回400并透传提示() throws Exception {
         User admin = createUser("upload-admin-2", "ADMIN");
-        Cookie cookie = adminCookie(admin);
+        doThrow(BizException.badRequest("仅支持 jpg/jpeg/png/webp/gif 格式"))
+                .when(uploadService).save(any(MultipartFile.class));
+
         MockMultipartFile file = new MockMultipartFile("file", "bad.svg", "image/svg+xml", new byte[]{1});
-        mockMvc.perform(multipart("/api/admin/images").file(file).cookie(cookie))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/api/admin/images").file(file).cookie(adminCookie(admin)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("仅支持 jpg/jpeg/png/webp/gif 格式"));
     }
 
-    private Cookie adminCookie(User admin) {
-        return new Cookie("token", jwtService.createToken(new CurrentUser(admin.getId(), admin.getRole())));
+    private Cookie adminCookie(User user) {
+        return new Cookie("token", jwtService.createToken(new CurrentUser(user.getId(), user.getRole())));
     }
 
     private User createUser(String name, String role) {

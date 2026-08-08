@@ -1,15 +1,17 @@
 package com.minimall.service;
 
 import com.minimall.common.BizException;
+import io.minio.BucketExistsArgs;
+import io.minio.MakeBucketArgs;
+import io.minio.MinioClient;
+import io.minio.PutObjectArgs;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -17,18 +19,29 @@ import java.util.UUID;
 @Service
 public class UploadService {
 
+    private static final Logger log = LoggerFactory.getLogger(UploadService.class);
     private static final long MAX_SIZE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
 
-    private final Path uploadDir;
+    private final MinioClient minioClient;
+    private final String bucket;
 
-    public UploadService(@Value("${app.upload.dir:./uploads}") String dir) {
-        this.uploadDir = Paths.get(dir).toAbsolutePath().normalize();
+    public UploadService(MinioClient minioClient, @Value("${app.minio.bucket}") String bucket) {
+        this.minioClient = minioClient;
+        this.bucket = bucket;
     }
 
     @PostConstruct
-    public void init() throws IOException {
-        Files.createDirectories(uploadDir);
+    public void init() {
+        try {
+            boolean exists = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());
+            if (!exists) {
+                minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+                log.info("MinIO 桶 {} 已创建", bucket);
+            }
+        } catch (Exception ex) {
+            log.warn("MinIO 当前不可用，跳过桶初始化：{}", ex.getMessage());
+        }
     }
 
     public String save(MultipartFile file) {
@@ -51,12 +64,17 @@ public class UploadService {
             throw BizException.badRequest("仅支持 jpg/jpeg/png/webp/gif 格式");
         }
 
-        String filename = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+        String key = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
-            Files.copy(file.getInputStream(), uploadDir.resolve(filename));
-        } catch (IOException ex) {
+            minioClient.putObject(PutObjectArgs.builder()
+                    .bucket(bucket)
+                    .object(key)
+                    .stream(file.getInputStream(), file.getSize(), -1)
+                    .contentType(file.getContentType() == null ? "application/octet-stream" : file.getContentType())
+                    .build());
+        } catch (Exception ex) {
             throw new RuntimeException("图片保存失败", ex);
         }
-        return "/uploads/" + filename;
+        return "/uploads/" + key;
     }
 }
