@@ -9,9 +9,9 @@ spring:
       mode: always
       schema-locations: classpath:schema.sql
       continue-on-error: false
-  main:
-    web-application-type: none
 
 app:
+  upload:
+    dir: target/test-uploads
   seed:
     enabled: false

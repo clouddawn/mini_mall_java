@@ -65,4 +65,7 @@ public final class ViewDtos {
 
     public record CreatedId(Integer id) {
     }
+
+    public record UploadedImageView(String url) {
+    }
 }

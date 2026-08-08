@@ -60,6 +60,12 @@ mini_mall_java/
 - 管理后台：仪表盘、商品/分类/用户 CRUD、订单状态管理（自动同步库存与累计金额）
 - 种子数据：4 个分类、16 件商品、管理员与演示用户
 
+## 图片上传说明
+
+- 商品管理支持上传本地图片（jpg/jpeg/png/webp/gif，最大 5 MB），文件保存到 `backend/uploads/`，通过 `/uploads/**` 访问。
+- 开发环境 Vite 已把 `/uploads` 代理到后端 8080；生产部署时需将 `/uploads` 反向代理到 Spring Boot 服务。
+- `backend/uploads/` 已在 `.gitignore` 中忽略，不会提交到仓库。
+
 ## 常用命令
 
 ```powershell

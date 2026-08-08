@@ -32,6 +32,11 @@ export const api = {
   adminCreateProduct: (data: any) => http.post('/admin/products', data, { silent: true } as any),
   adminUpdateProduct: (id: number, data: any) => http.put(`/admin/products/${id}`, data, { silent: true } as any),
   adminDeleteProduct: (id: number) => http.delete(`/admin/products/${id}`, { silent: true } as any),
+  adminUploadImage: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return http.post('/admin/images', formData, { silent: true } as any)
+  },
 
   adminCategories: () => http.get('/admin/categories'),
   adminCategory: (id: number) => http.get(`/admin/categories/${id}`),

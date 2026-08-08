@@ -13,8 +13,10 @@ import com.minimall.dto.ViewDtos.OrderView;
 import com.minimall.dto.ViewDtos.ProductView;
 import com.minimall.dto.ViewDtos.UserAdminView;
 import com.minimall.dto.ViewDtos.UserDetailView;
+import com.minimall.dto.ViewDtos.UploadedImageView;
 import com.minimall.security.CurrentUserHolder;
 import com.minimall.service.AdminService;
+import com.minimall.service.UploadService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -34,9 +37,16 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService adminService;
+    private final UploadService uploadService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, UploadService uploadService) {
         this.adminService = adminService;
+        this.uploadService = uploadService;
+    }
+
+    @PostMapping("/images")
+    public ApiResponse<UploadedImageView> uploadImage(@RequestParam("file") MultipartFile file) {
+        return ApiResponse.ok(new UploadedImageView(uploadService.save(file)));
     }
 
     @GetMapping("/stats")
