@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf8f4;
+  --color-card: #ffffff;
+  --color-ink: #1c1a17;
+  --color-ink-soft: #6f675c;
+  --color-ink-faint: #a39b8d;
+  --color-line: #e7e0d3;
+  --color-vermilion: #c8452f;
+  --color-vermilion-dark: #a83826;
+  --color-vermilion-light: #f7e8e2;
+  --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-num: "Fraunces", Georgia, serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1 text-sm transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1 bg-vermilion px-6 py-3 text-sm text-white transition-colors select-none hover:bg-vermilion-dark disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-outline {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1 border border-ink/30 px-6 py-3 text-sm transition-colors select-none hover:border-ink hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-ink {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1 bg-ink px-6 py-3 text-sm text-paper transition-colors select-none hover:bg-vermilion disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .input-base {
+    @apply w-full border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-ink focus:outline-none;
+  }
+  .hairline {
+    @apply h-px w-full bg-line;
+  }
+  .card {
+    @apply border border-line bg-card;
+  }
+  .num {
+    font-family: var(--font-num);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.5s ease both;
+}
